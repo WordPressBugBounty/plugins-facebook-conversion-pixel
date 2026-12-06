@@ -97,15 +97,10 @@ function fca_pc_initiate_checkout( $options ) {
 add_action( 'fca_pc_start_pixel_output', 'fca_pc_initiate_checkout', 10, 1 );
 
 function fca_pc_purchase( $options ) {
-	//WOOCOMMERCE THANK YOU REDIRECT PLUGIN SUPPORT
-	$is_thank_you_page = isset( $_GET['order'] ) && isset( $_GET['key'] );
 
-	if ( function_exists( 'is_order_received_page' ) && ( is_order_received_page() OR $is_thank_you_page ) ) {
-		
-		global $wp;
-		$order_id = isset( $wp->query_vars['order-received'] ) ? intval( $wp->query_vars['order-received'] ) : intval( $wp->query_vars['order'] );
-		$order = wc_get_order( $order_id );
-		
+	$order = fca_pc_get_woo_checkout_order();
+
+	if ( $order ) {
 		$num_items = 0;
 		$value = 0;
 		$content_name = array();
@@ -114,59 +109,55 @@ function fca_pc_purchase( $options ) {
 		
 		$woo_id_mode = empty( $options['woo_product_id'] ) ? 'post_id' : $options['woo_product_id'];
 		$woo_extra_params = empty( $options['woo_extra_params'] ) ? false : true;
-		
-		if( $order ){
 
-			forEach ( $order->get_items() as $item ) {
-				$num_items = $num_items + $item['qty'];
-				$value = $value + $item['line_total'] + $item['line_tax'];
-				$content_name[] = get_the_title( $item['product_id'] );
-				$content_ids[] = $woo_id_mode === 'post_id' ? $item['product_id'] : wc_get_product( $item['product_id'] )->get_sku();
-				$category = get_the_terms( $item['product_id'], 'product_cat' );
-				if ( $category ) {
-					forEach ( $category as $term  ) {
-						$content_category[] = $term->name;
-					}
+		forEach ( $order->get_items() as $item ) {
+			$num_items = $num_items + $item['qty'];
+			$value = $value + $item['line_total'] + $item['line_tax'];
+			$content_name[] = get_the_title( $item['product_id'] );
+			$content_ids[] = $woo_id_mode === 'post_id' ? $item['product_id'] : wc_get_product( $item['product_id'] )->get_sku();
+			$category = get_the_terms( $item['product_id'], 'product_cat' );
+			if ( $category ) {
+				forEach ( $category as $term  ) {
+					$content_category[] = $term->name;
 				}
 			}
+		}
+		
+		$cart_data = array(
+			'transaction_id' => $order->get_id(),
+			'value' => $value,
+			'currency' => get_woocommerce_currency(),
+			'content_name' => implode( ', ', $content_name),
+			'content_ids' => $content_ids,
+			'num_items' => $num_items,
+			'content_type' => 'product',
+		);
+		
+		if ( $woo_extra_params ) {
 			
-			$cart_data = array(
-				'transaction_id' => $order_id,
-				'value' => $value,
-				'currency' => get_woocommerce_currency(),
-				'content_name' => implode( ', ', $content_name),
-				'content_ids' => $content_ids,
-				'num_items' => $num_items,
-				'content_type' => 'product',
+			$cart_data['lifetime_value'] = fca_pc_get_woo_ltv( $order->get_billing_email() );
+			
+			$extra_params = array(
+				'get_used_coupons' => 'discount_code',
+				'get_billing_city' => 'billing_city',
+				'get_billing_state' => 'billing_state',
+				'get_payment_method' => 'payment_method',
+				'get_shipping_method' => 'shipping_method',
 			);
 			
-			if ( $woo_extra_params ) {
-				
-				$cart_data['lifetime_value'] = fca_pc_get_woo_ltv( $order->get_billing_email() );
-				
-				$extra_params = array(
-					'get_used_coupons' => 'discount_code',
-					'get_billing_city' => 'billing_city',
-					'get_billing_state' => 'billing_state',
-					'get_payment_method' => 'payment_method',
-					'get_shipping_method' => 'shipping_method',
-				);
-				
-				forEach ( $extra_params as $key => $value ) {
-					if ( $order->$key() ) {
-						$cart_data[$value] = $order->$key();
-					}	
+			forEach ( $extra_params as $key => $value ) {
+				if ( $order->$key() ) {
+					$cart_data[$value] = $order->$key();
 				}
-								
 			}
-			
-			if ( count( $content_category ) > 0 ) {
-				$cart_data['content_category'] = implode( ', ', $content_category );
-			}
-			
-			wp_localize_script( 'fca_pc_client_js', 'fcaPcWooPurchase', $cart_data );
-
+							
 		}
+		
+		if ( count( $content_category ) > 0 ) {
+			$cart_data['content_category'] = implode( ', ', $content_category );
+		}
+		
+		wp_localize_script( 'fca_pc_client_js', 'fcaPcWooPurchase', $cart_data );
 	}
 }
 add_action( 'fca_pc_start_pixel_output', 'fca_pc_purchase', 10, 1 );

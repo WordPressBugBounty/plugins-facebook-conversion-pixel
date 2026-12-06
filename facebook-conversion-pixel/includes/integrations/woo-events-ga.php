@@ -116,90 +116,83 @@ function fca_pc_initiate_checkout_ga( $options ) {
 add_action( 'fca_pc_start_pixel_output', 'fca_pc_initiate_checkout_ga', 10, 1 );
 
 function fca_pc_purchase_ga( $options ) {
-	//WOOCOMMERCE THANK YOU REDIRECT PLUGIN SUPPORT
-	$is_thank_you_page = isset( $_GET['order'] ) && isset( $_GET['key'] );
+	
+	$order = fca_pc_get_woo_checkout_order();
 
-	if ( function_exists( 'is_order_received_page' ) && ( is_order_received_page() OR $is_thank_you_page ) ) {
-		
-		global $wp;
-		$order_id = isset( $wp->query_vars['order-received'] ) ? intval( $wp->query_vars['order-received'] ) : intval( $wp->query_vars['order'] );
-		$order = wc_get_order( $order_id );
-		
+	if ( $order ) {
+
 		$woo_id_mode = empty( $options['woo_product_id'] ) ? 'post_id' : $options['woo_product_id'];
 		$woo_extra_params = empty( $options['woo_extra_params'] ) ? false : true;
 		
-		if( $order ){
-			$value = 0;
-			$items = array();
+		$value = 0;
+		$items = array();
+		
+		forEach ( $order->get_items() as $item ) {
+			$line_total = empty( $item['line_total'] ) ? 0 : $item['line_total'];
+			$line_tax = empty( $item['line_tax'] ) ? 0 : $item['line_tax'];
+			$value = $value + $line_total + $line_tax;
+			$id = $woo_id_mode === 'post_id' ? $item['product_id'] : wc_get_product( $item['product_id'] )->get_sku();
+			$quantity = empty( $item['quantity'] ) ? 1 : $item['quantity'];
+			$item_price = ($line_total + $line_tax) / $quantity;
 			
-			forEach ( $order->get_items() as $item ) {
-				$line_total = empty( $item['line_total'] ) ? 0 : $item['line_total'];
-				$line_tax = empty( $item['line_tax'] ) ? 0 : $item['line_tax'];
-				$value = $value + $line_total + $line_tax;
-				$id = $woo_id_mode === 'post_id' ? $item['product_id'] : wc_get_product( $item['product_id'] )->get_sku();
-				$quantity = empty( $item['quantity'] ) ? 1 : $item['quantity'];
-				$item_price = ($line_total + $line_tax) / $quantity;
-				
-				$i = array(
-					'item_id' => $id,
-					'item_name' => esc_html( strip_tags( get_the_title( $item['product_id'] ) ) ),
-					'price' => $item_price,
-					'quantity' => $quantity,
-				);
-								
-				$category = get_the_terms( $item['product_id'], 'product_cat' );
-				
-				if ( $category ) {
-					$max_product_categories = 5;
-					$n = 1;
-					forEach ( $category as $term  ) {
-						
-						if( $n === 1 ) {
-							$i['item_category'] = $term->name;
-						} else if ( $n <= $max_product_categories ) {
-							$keyname = "item_category$n"; //e.g. item_category2 
-							$i[$keyname] = $term->name;
-						} else {
-							//ONLY SUPPORTS 5 CATEGORIES CURRENTLY
-							//https://developers.google.com/analytics/devguides/collection/ga4/reference/events#begin_checkout
-						}
-						
+			$i = array(
+				'item_id' => $id,
+				'item_name' => esc_html( strip_tags( get_the_title( $item['product_id'] ) ) ),
+				'price' => $item_price,
+				'quantity' => $quantity,
+			);
+							
+			$category = get_the_terms( $item['product_id'], 'product_cat' );
+			
+			if ( $category ) {
+				$max_product_categories = 5;
+				$n = 1;
+				forEach ( $category as $term  ) {
+					
+					if( $n === 1 ) {
+						$i['item_category'] = $term->name;
+					} else if ( $n <= $max_product_categories ) {
+						$keyname = "item_category$n"; //e.g. item_category2
+						$i[$keyname] = $term->name;
+					} else {
+						//ONLY SUPPORTS 5 CATEGORIES CURRENTLY
+						//https://developers.google.com/analytics/devguides/collection/ga4/reference/events#begin_checkout
 					}
+					
 				}
-				
-				$items[] = $i;
 			}
 			
-			$ga_data = array(
-				'transaction_id' => $order_id,
-				'value' => $value,
-				'currency' => get_woocommerce_currency(),
-				'items' => $items,
+			$items[] = $i;
+		}
+		
+		$ga_data = array(
+			'transaction_id' => $order->get_id(),
+			'value' => $value,
+			'currency' => get_woocommerce_currency(),
+			'items' => $items,
+		);
+		
+		if ( $woo_extra_params ) {
+			
+			$ga_data['lifetime_value'] = fca_pc_get_woo_ltv( $order->get_billing_email() );
+			
+			$extra_params = array(
+				'get_used_coupons' => 'coupon',
+				'get_billing_city' => 'billing_city',
+				'get_billing_state' => 'billing_state',
+				'get_payment_method' => 'payment_method',
+				'get_shipping_method' => 'shipping_method',
 			);
 			
-			if ( $woo_extra_params ) {
-				
-				$ga_data['lifetime_value'] = fca_pc_get_woo_ltv( $order->get_billing_email() );
-				
-				$extra_params = array(
-					'get_used_coupons' => 'coupon',
-					'get_billing_city' => 'billing_city',
-					'get_billing_state' => 'billing_state',
-					'get_payment_method' => 'payment_method',
-					'get_shipping_method' => 'shipping_method',
-				);
-				
-				forEach ( $extra_params as $key => $value ) {
-					if ( $order->$key() ) {
-						$ga_data[$value] = $order->$key();
-					}	
+			forEach ( $extra_params as $key => $value ) {
+				if ( $order->$key() ) {
+					$ga_data[$value] = $order->$key();
 				}
-								
 			}
-						
-			wp_localize_script( 'fca_pc_client_js', 'fcaPcWooPurchaseGA', $ga_data );
-
+							
 		}
+					
+		wp_localize_script( 'fca_pc_client_js', 'fcaPcWooPurchaseGA', $ga_data );
 	}
 }
 add_action( 'fca_pc_start_pixel_output', 'fca_pc_purchase_ga', 10, 1 );

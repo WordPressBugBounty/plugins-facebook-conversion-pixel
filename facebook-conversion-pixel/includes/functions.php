@@ -964,3 +964,26 @@ function fca_pc_is_woo_active() {
 function fca_pc_is_plugin_active( $plugin ) {
 	return in_array( $plugin, (array) get_option( 'active_plugins', array() ) );
 }
+
+function fca_pc_get_woo_checkout_order() {
+	global $wp;
+
+	$var_order_id = empty( $wp->query_vars['order-received'] ) ? false : sanitize_text_field( $wp->query_vars['order-received'] );
+	$get_order_id = empty( $_GET['order'] ) ? false  : sanitize_text_field( wp_unslash( $_GET['order'] ) );
+	$key = empty( $_GET['key'] ) ? false : sanitize_text_field( wp_unslash( $_GET['key'] ) );
+	
+	$order_id = empty( $var_order_id ) ? $get_order_id : $var_order_id;
+
+	if( !function_exists('wc_get_order') || empty( $order_id ) ) {
+		return false;
+	}
+
+	$order = wc_get_order( $order_id );
+	
+	if( !hash_equals( $order->get_order_key(), $key ) ) {
+		return false;
+	}
+	
+	return $order;
+
+}
