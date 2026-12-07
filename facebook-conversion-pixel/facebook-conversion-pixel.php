@@ -8,7 +8,7 @@
 	Author: Fatcat Apps
 	Author URI: https://fatcatapps.com/
 	License: GPLv2
-	Version: 3.4.1
+	Version: 3.4.2
 */
 
 
@@ -31,7 +31,7 @@ if ( !defined( 'FCA_PC_PLUGIN_DIR' ) ) {
 	if ( FCA_PC_DEBUG ) {
 		define( 'FCA_PC_PLUGIN_VER', '3.4.' . time() );
 	} else {
-		define( 'FCA_PC_PLUGIN_VER', '3.4.1' );
+		define( 'FCA_PC_PLUGIN_VER', '3.4.2' );
 	}
 
 	//LOAD CORE
@@ -46,7 +46,7 @@ if ( !defined( 'FCA_PC_PLUGIN_DIR' ) ) {
 	}
 	if ( !empty( $options['woo_integration_ga'] ) && file_exists ( FCA_PC_PLUGIN_DIR . '/includes/integrations/woo-events-ga.php' ) ) {
 		include_once( FCA_PC_PLUGIN_DIR . '/includes/integrations/woo-events-ga.php' );
-	}	
+	}
 	if ( !empty( $options['woo_integration_pinterest'] ) && file_exists ( FCA_PC_PLUGIN_DIR . '/includes/integrations/woo-events-pinterest.php' ) ) {
 		include_once( FCA_PC_PLUGIN_DIR . '/includes/integrations/woo-events-pinterest.php' );
 	}

@@ -979,8 +979,8 @@ function fca_pc_get_woo_checkout_order() {
 	}
 
 	$order = wc_get_order( $order_id );
-	
-	if( !hash_equals( $order->get_order_key(), $key ) ) {
+		 
+	if( empty( $order ) OR empty( $key ) OR !hash_equals( $order->get_order_key(), $key ) ) {
 		return false;
 	}
 	

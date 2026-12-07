@@ -8,7 +8,7 @@ Requires at least: 4.0
 Tested up to: 7.2
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
-Stable tag: 3.4.1
+Stable tag: 3.4.2
 
 Add Meta & Facebook Pixel, Google Analytics (GA4) and any header script to your site. Everything you need to track users, ads, events & conversions.
 
@@ -150,6 +150,9 @@ Pixel Cat - Conversion Pixel Manager will automatically detect your old settings
 
 
 == Changelog ==
+
+= Pixel Cat: Conversion Pixel Manager 3.4.2 =
+* Fixed fatal error if WooCommerce order ID was present but incorrect
 
 = Pixel Cat: Conversion Pixel Manager 3.4.1 =
 * Fixed/improve possible order data leakage by guessing order ID
